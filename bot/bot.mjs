@@ -28,6 +28,8 @@ import { unlink } from "node:fs/promises";
 import { createGiftStore } from "./store.mjs";
 import { loadEnv, saveEnvValue } from "./env.mjs";
 import { createInterface } from "node:readline/promises";
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 // Токен можно положить в файл .env рядом с проектом — тогда не нужны
 // переменные в командной строке (удобно на Windows).
@@ -249,7 +251,23 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
 }
 
 // ————— Запуск как отдельного процесса —————
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+// Сравнивать надо пути, а не строки: `file://C:\...` (Windows) и `file:///C:/...`
+// никогда не совпадут, и бот молча выходил с «Бот остановился».
+const isMain =
+  process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
+
+if (isMain && process.argv.includes("--selftest")) {
+  // Быстрая диагностика: помогает понять, почему бот не стартует
+  console.log("Диагностика бота «Сияющие лилии»");
+  console.log("  платформа : " + process.platform);
+  console.log("  node      : " + process.version);
+  console.log("  папка     : " + process.cwd());
+  console.log("  файл      : " + process.argv[1]);
+  console.log("  isMain    : " + isMain);
+  console.log("  токен     : " + (process.env.BOT_TOKEN ? "найден" : "НЕ найден"));
+  console.log("  webAppUrl : " + (process.env.WEBAPP_URL || "— (режим видео)"));
+  process.exit(0);
+}
 
 if (isMain) {
   // Токен ищем в переменных окружения и .env; если нет — просто спросим один раз,
@@ -276,14 +294,26 @@ if (isMain) {
   const store = createGiftStore(process.env.GIFTS_FILE || undefined);
   const bot = createBot({ token, webAppUrl, store });
 
-  bot.start({
-    onStart: (me) => {
-      console.log(`Бот @${me.username} запущен`);
-      if (webAppUrl) {
-        console.log(`Режим ссылки: подарки ведут на ${webAppUrl}/?g=<id>`);
-      } else {
-        console.log("Режим видео: бот сам нарисует mp4 и пришлёт файлом (хостинг не нужен)");
-      }
-    },
-  });
+  console.log("Подключаюсь к Telegram…");
+  bot
+    .start({
+      onStart: (me) => {
+        console.log(`Бот @${me.username} запущен`);
+        if (webAppUrl) {
+          console.log(`Режим ссылки: подарки ведут на ${webAppUrl}/?g=<id>`);
+        } else {
+          console.log("Режим видео: бот сам нарисует mp4 и пришлёт файлом (хостинг не нужен)");
+        }
+        console.log("Напиши боту /start в Telegram. Чтобы остановить — Ctrl+C.");
+      },
+    })
+    .catch((err) => {
+      console.error("");
+      console.error("Не смог подключиться к Telegram:", err && err.message ? err.message : err);
+      console.error(
+        "Чаще всего это: неверный токен, нет интернета или блокировка api.telegram.org.\n" +
+          "Проверь токен командой: npm run bot:check",
+      );
+      process.exit(1);
+    });
 }
