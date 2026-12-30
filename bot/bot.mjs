@@ -10,14 +10,21 @@
  *   3. Получательница открывает ссылку: тот же сайт с цветком, а имя и
  *      пожелание подставляются из ?g=<id>.
  *
+ * Два режима:
+ *   • ВИДЕО (по умолчанию, если WEBAPP_URL не задан) — бот сам рисует mp4
+ *     и присылает файлом. Ни хостинга, ни HTTPS не нужно, только BOT_TOKEN.
+ *   • ССЫЛКА (если задан WEBAPP_URL) — бот присылает кнопку на сайт с цветком.
+ *
  * Переменные окружения:
  *   BOT_TOKEN   — токен от @BotFather (обязательно)
- *   WEBAPP_URL  — адрес сайта с цветком, например https://lilies.example.ru
+ *   WEBAPP_URL  — адрес сайта с цветком; не задан → режим видео
  *   GIFTS_FILE  — где хранить подарки (по умолчанию bot/data/gifts.json)
+ *   VIDEO_OUT   — куда складывать временные mp4 (по умолчанию tmpdir)
  *
- * Запуск:  BOT_TOKEN=... WEBAPP_URL=... npm run bot
+ * Запуск:  BOT_TOKEN=... npm run bot
  */
-import { Bot, InlineKeyboard } from "grammy";
+import { Bot, InlineKeyboard, InputFile } from "grammy";
+import { unlink } from "node:fs/promises";
 import { createGiftStore } from "./store.mjs";
 
 const escapeHtml = (s) =>
@@ -29,9 +36,10 @@ const DEFAULT_WISH = "Нежность в каждом символе.";
  * Собирает бота. Вынесено в функцию, чтобы можно было тестировать
  * без сети: достаточно подменить transport у bot.api.
  */
-export function createBot({ token, webAppUrl, store }) {
+export function createBot({ token, webAppUrl, store, renderVideo }) {
   const bot = new Bot(token);
   const base = String(webAppUrl || "").replace(/\/+$/, "");
+  const videoMode = !base; // без адреса сайта — печём видео
   const drafts = new Map();
 
   const draftOf = (userId) => {
@@ -86,6 +94,7 @@ export function createBot({ token, webAppUrl, store }) {
       "Привет! Я собираю подарки-открытки: цветок из светящихся букв, который крутится.\n\n" +
         "Шаг 1 из 3. Как зовут получательницу?",
     );
+    void videoMode;
   });
 
   bot.command("cancel", async (ctx) => {
@@ -148,6 +157,63 @@ export function createBot({ token, webAppUrl, store }) {
       drafts.delete(ctx.from.id);
 
       const gift = { to: d.to, wish: d.wish, from: d.from };
+
+      // ————— Режим видео: ничего не хостим, просто печём mp4 —————
+      if (videoMode) {
+        const status = await ctx.reply(
+          "Собираю видео… это займёт секунд 20. Не закрывай чат 🌸",
+        );
+
+        let file;
+        let lastReport = 0;
+        try {
+          // в тестах подменяется, в бою — настоящий рендер через ffmpeg
+          const render =
+            renderVideo || (await import("./renderVideo.mjs")).renderGiftVideo;
+          file = await render({
+            to: gift.to,
+            wish: gift.wish,
+            from: gift.from,
+            out: process.env.VIDEO_OUT || undefined,
+            onProgress: (p) => {
+              // не чаще, чем раз в ~5 секунд, чтобы не упереться в лимиты Telegram
+              if (p - lastReport >= 0.35) {
+                lastReport = p;
+                ctx.api
+                  .editMessageText(ctx.chat.id, status.message_id, `Собираю видео… ${Math.round(p * 100)}%`)
+                  .catch(() => {});
+              }
+            },
+          });
+        } catch (err) {
+          console.error("Видео не собралось:", err);
+          await ctx.reply(
+            "Не смог собрать видео — похоже, на сервере нет ffmpeg.\n" +
+              "Поставь его (apt install ffmpeg) или задай FFMPEG_PATH.",
+          );
+          return;
+        }
+
+        const caption =
+          `Подарок для ${gift.to} 🌸\n` +
+          (gift.wish ? `«${gift.wish}»\n` : "") +
+          (gift.from ? `— ${gift.from}` : "");
+
+        try {
+          await ctx.replyWithVideo(new InputFile(file), {
+            caption: caption.trim().slice(0, 1024),
+            supports_streaming: true,
+          });
+        } finally {
+          // чистим временный файл
+          await unlink(file).catch(() => {});
+          // убираем «Собираю видео…»
+          await ctx.api.deleteMessage(ctx.chat.id, status.message_id).catch(() => {});
+        }
+        return;
+      }
+
+      // ————— Режим ссылки: сохраняем подарок и даём кнопку —————
       const id = await store.save(gift);
       const { text: body, link } = giftMessage(gift, id);
 
@@ -177,12 +243,6 @@ if (isMain) {
   }
 
   const webAppUrl = (process.env.WEBAPP_URL || "").replace(/\/+$/, "");
-  if (!webAppUrl) {
-    console.warn(
-      "WEBAPP_URL не задан: ссылки будут вида /?g=... без домена. " +
-        "Укажи WEBAPP_URL, чтобы кнопка вела на сайт.",
-    );
-  }
 
   const store = createGiftStore(process.env.GIFTS_FILE || undefined);
   const bot = createBot({ token, webAppUrl, store });
@@ -190,7 +250,11 @@ if (isMain) {
   bot.start({
     onStart: (me) => {
       console.log(`Бот @${me.username} запущен`);
-      if (webAppUrl) console.log(`Подарки будут вести на ${webAppUrl}/?g=<id>`);
+      if (webAppUrl) {
+        console.log(`Режим ссылки: подарки ведут на ${webAppUrl}/?g=<id>`);
+      } else {
+        console.log("Режим видео: бот сам нарисует mp4 и пришлёт файлом (хостинг не нужен)");
+      }
     },
   });
 }

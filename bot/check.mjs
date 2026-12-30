@@ -2,12 +2,14 @@
 /**
  * «Что мне нужно для бота» — проверка за один запуск.
  *
- *   BOT_TOKEN=123:abc WEBAPP_URL=https://... npm run bot:check
+ *   BOT_TOKEN=123:abc npm run bot:check
  *
- * Скажет, чего не хватает, и проверит, что токен живой и сайт отвечает.
+ * Сайт нужен только для режима ссылки. Без WEBAPP_URL бот сам соберёт видео
+ * и пришлёт файлом — тогда достаточно одного токена.
  */
 const ok = (s) => console.log("  ✓ " + s);
 const bad = (s) => console.log("  ✗ " + s);
+const info = (s) => console.log("  • " + s);
 const hint = (s) => console.log("    → " + s);
 
 const token = process.env.BOT_TOKEN || "";
@@ -25,7 +27,7 @@ else {
   bad(`Node ${process.versions.node} — нужен 18 или новее`);
 }
 
-// 2. Токен
+// 2. Токен — единственное, что обязательно всегда
 if (!token) {
   failed = true;
   bad("BOT_TOKEN не задан");
@@ -38,30 +40,51 @@ if (!token) {
   ok("BOT_TOKEN по форме подходит");
 }
 
-// 3. Адрес сайта
-if (!webAppUrl) {
-  failed = true;
-  bad("WEBAPP_URL не задан");
-  hint("нужен публичный адрес сайта с цветком, например https://lilies.fly.dev");
-  hint("Telegram не открывает localhost — адрес должен быть доступен из интернета");
-} else if (!/^https:\/\//.test(webAppUrl)) {
-  failed = true;
-  bad(`WEBAPP_URL = ${webAppUrl} — нужен https://`);
-  hint("на http ссылку Telegram ругается, а кнопка не работает");
-} else if (/localhost|127\.0\.0\.1/.test(webAppUrl)) {
-  failed = true;
-  bad("WEBAPP_URL смотрит на localhost — у получательницы он не откроется");
-  hint("нужен публичный адрес: Fly.io, Render, Railway или свой VPS с HTTPS");
+// 3. Режим работы
+let mode = "video";
+if (webAppUrl) {
+  mode = "link";
+  if (!/^https:\/\//.test(webAppUrl)) {
+    failed = true;
+    bad(`WEBAPP_URL = ${webAppUrl} — нужен https://`);
+    hint("на http Telegram ругается, а кнопка не откроется");
+    hint("или убери WEBAPP_URL совсем — тогда бот пришлёт видео, и сайт не нужен");
+  } else if (/localhost|127\.0\.0\.1/.test(webAppUrl)) {
+    failed = true;
+    bad("WEBAPP_URL смотрит на localhost — у получательницы он не откроется");
+    hint("нужен публичный адрес с HTTPS или режим без сайта (убери WEBAPP_URL)");
+  } else {
+    ok(`режим ссылки: WEBAPP_URL = ${webAppUrl}`);
+  }
 } else {
-  ok(`WEBAPP_URL = ${webAppUrl}`);
+  ok("режим видео: сайт и HTTPS не нужны, бот пришлёт mp4");
 }
 
-// 4. Живой ли токен и отвечает ли сайт (только если есть интернет)
-async function ping(url, init, ms = 6000) {
+// 4. Для режима видео нужен ffmpeg (или пакет с ним)
+if (mode === "video") {
+  let ffmpeg = process.env.FFMPEG_PATH || "";
+  if (!ffmpeg) {
+    try {
+      ffmpeg = (await import("node:module")).createRequire(import.meta.url)(
+        "@ffmpeg-installer/ffmpeg",
+      ).path;
+    } catch {
+      ffmpeg = "";
+    }
+  }
+  if (ffmpeg) ok(`ffmpeg: ${ffmpeg}`);
+  else {
+    info("ffmpeg не найден — поставь пакет (@ffmpeg-installer/ffmpeg) или системный ffmpeg");
+    hint("npm install  — подтянет всё нужное");
+  }
+}
+
+// 5. Живой ли токен и (в режиме ссылки) отвечает ли сайт
+async function ping(url, ms = 6000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    return await fetch(url, { signal: ctrl.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -78,12 +101,11 @@ if (token && /^\d+:/.test(token)) {
       hint("выпусти новый через @BotFather → /token");
     }
   } catch {
-    bad("не смог проверить токен — нет доступа к api.telegram.org");
-    hint("это нормально, если запускаешь из закрытой сети; на боевом сервере доступ нужен");
+    info("не смог проверить токен — нет доступа к api.telegram.org (на сервере доступ нужен)");
   }
 }
 
-if (webAppUrl && /^https:\/\//.test(webAppUrl)) {
+if (mode === "link" && /^https:\/\//.test(webAppUrl) && !/localhost|127\.0\.0\.1/.test(webAppUrl)) {
   try {
     const res = await ping(webAppUrl);
     if (res.ok) ok(`сайт отвечает (${res.status})`);
@@ -95,7 +117,7 @@ if (webAppUrl && /^https:\/\//.test(webAppUrl)) {
   } catch {
     failed = true;
     bad(`сайт по адресу ${webAppUrl} не отвечает`);
-    hint("запусти его на хостинге и проверь, что адрес открывается в браузере");
+    hint("подними его на хостинге — или убери WEBAPP_URL и работай в режиме видео");
   }
 }
 
@@ -106,4 +128,4 @@ if (failed) {
 }
 
 console.log("Всё на месте. Запускай:\n");
-console.log(`  BOT_TOKEN=${token.slice(0, 8)}… WEBAPP_URL=${webAppUrl} npm run bot\n`);
+console.log(`  BOT_TOKEN=${token.slice(0, 8)}… ${mode === "link" ? `WEBAPP_URL=${webAppUrl} ` : ""}npm run bot\n`);
