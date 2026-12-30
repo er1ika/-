@@ -1,0 +1,10 @@
+{
+  "name": "lilies-gift",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Сияющие лилии — подарок из светящихся букв. Нежность в каждом символе.",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

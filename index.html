@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#04050a" />
+    <meta name="description" content="Сияющие лилии — подарок, написанный буквами. Нежность в каждом символе." />
+    <title>Сияющие лилии</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <canvas id="scene" aria-label="Цветок из светящихся букв" role="img"></canvas>
+
+      <!-- Заставка «конверта» -->
+      <section class="intro" id="intro" aria-labelledby="intro-title">
+        <div class="intro__mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" role="presentation">
+            <g fill="currentColor" opacity="0.92">
+              <ellipse cx="32" cy="19" rx="9" ry="13" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(72 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(144 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(216 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(288 32 32)" />
+            </g>
+            <circle cx="32" cy="32" r="4.2" fill="#fff6ea" opacity="0.95" />
+          </svg>
+        </div>
+        <h1 class="intro__title" id="intro-title">У меня для тебя кое-что…</h1>
+        <p class="intro__sub" id="intro-sub">Пусть согревает.</p>
+        <button class="intro__button" id="open-gift" type="button">
+          <span>Открыть подарок</span>
+        </button>
+        <p class="intro__hint" id="intro-hint">Нажми — и цветок распустится</p>
+      </section>
+
+      <!-- Подпись под цветком -->
+      <p class="caption" id="caption" aria-live="polite"></p>
+
+      <!-- Карточка после разлёта лепестков -->
+      <section class="card" id="card" hidden aria-labelledby="card-title">
+        <div class="card__glow" aria-hidden="true"></div>
+        <p class="card__eyebrow" id="card-eyebrow">для тебя</p>
+        <h2 class="card__title" id="card-title">Сияющие лилии</h2>
+        <p class="card__wish" id="card-wish">Нежность в каждом символе.</p>
+        <p class="card__sign" id="card-sign"></p>
+        <button class="card__again" id="again" type="button">Показать ещё раз</button>
+      </section>
+
+      <div class="vignette" aria-hidden="true"></div>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
