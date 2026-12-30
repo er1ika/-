@@ -400,9 +400,41 @@ export const CAMERA = {
   bloomAt: 3.5, // к этому моменту цветок раскрыт и смотрит на зрителя
 };
 
+const TINT_LEVELS = 9;
+const TINT_STEP = 255 / (TINT_LEVELS - 1);
+
+/** Квантовать цвет в 6 уровней на канал — под спрайтовые палитры. */
+function pointTintKey(c) {
+  const q = (v) => Math.max(0, Math.min(TINT_LEVELS - 1, Math.round(v / TINT_STEP)));
+  return [q(c[0]), q(c[1]), q(c[2])];
+}
+
+/** Создать служебный canvas: OffscreenCanvas в браузере, canvas из @napi-rs в Node. */
+function makeCanvas(w, h, like) {
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+  // Node: тот же класс, что у основного холста (createCanvas из @napi-rs/canvas)
+  if (like && like.constructor) {
+    try {
+      return new like.constructor(w, h);
+    } catch {
+      /* ниже попробуем ещё раз через getContext */
+    }
+  }
+  throw new Error("Нет способа создать служебный canvas");
+}
+
 export function createFlowerRenderer(canvas) {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   const bouquet = buildBouquet();
+  const points = bouquet.points;
+  const N = points.length;
+  const SERIF = 'Georgia, "Times New Roman", "PT Serif", serif';
 
   let dpr = 1;
   let width = 0;
@@ -420,11 +452,110 @@ export function createFlowerRenderer(canvas) {
     }
   }
 
-  /**
-   * Рисует кадр.
-   * @param {number} time секунды с начала
-   * @param {{scatter?: number, background?: boolean, dim?: number}} options
-   */
+  // ————— Глифы —————
+  // Раньше каждая из ~3770 букв рисовалась через fillText каждый кадр: на телефоне
+  // это десятки тысяч вызовов в секунду и просадка до 10–15 fps. Теперь буквы один
+  // раз растеризуются в спрайты (клетка 64×64 на букву, в атласе 4×4), а кадр —
+  // это drawImage с прозрачностью. Спрайты красятся в нужный оттенок отдельным
+  // атласом: букв всего 15, оттенков — несколько десятков, и в кадре не нужно
+  // трогать fillStyle на каждую букву.
+  const GLYPH_PX = 64;
+  const CELLS_PER_ROW = 4; // 4×4 — хватает на 16 букв; если букв больше, сетка растёт
+  const glyphPositions = new Map(); // буква → {sx, sy}
+  const tintAtlases = new Map(); // key → canvas
+  let glyphSide = 0;
+
+  function glyphGrid() {
+    if (glyphSide) return glyphSide;
+    const unique = [...new Set(points.map((p) => p.letter))];
+    if (unique.length > CELLS_PER_ROW * CELLS_PER_ROW) {
+      glyphSide = Math.ceil(Math.sqrt(unique.length));
+    } else {
+      glyphSide = CELLS_PER_ROW;
+    }
+    unique.forEach((letter, i) => {
+      glyphPositions.set(letter, {
+        sx: (i % glyphSide) * GLYPH_PX,
+        sy: Math.floor(i / glyphSide) * GLYPH_PX,
+      });
+    });
+    return glyphSide;
+  }
+
+  /** Атлас букв одного цвета: белые глифы, закрашенные нужным оттенком. */
+  function tintAtlas(r, g, b) {
+    const key = (r * TINT_LEVELS + g) * TINT_LEVELS + b;
+    let cv = tintAtlases.get(key);
+    if (cv) {
+      tintAtlasesFlat[key] = cv;
+      return cv;
+    }
+    const side = glyphGrid();
+    const size = side * GLYPH_PX;
+    cv = makeCanvas(size, size, canvas);
+    const c = cv.getContext("2d");
+    c.clearRect(0, 0, size, size);
+    c.fillStyle = `rgb(${Math.round(r * TINT_STEP)},${Math.round(g * TINT_STEP)},${Math.round(b * TINT_STEP)})`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = `${GLYPH_PX}px ${SERIF}`;
+    for (const [letter, pos] of glyphPositions) {
+      const gx = pos.sx + GLYPH_PX / 2;
+      const gy = pos.sy + GLYPH_PX / 2;
+      c.fillText(letter, gx, gy);
+    }
+    tintAtlases.set(key, cv);
+    tintAtlasesFlat[key] = cv;
+    return cv;
+  }
+
+  // Все спрайты-палитры лежат в плоском массиве: 9×9×9 = 729 ячеек.
+  // В кадре это одно обращение по индексу вместо Map.get по строке.
+  const tintAtlasesFlat = new Array(TINT_LEVELS * TINT_LEVELS * TINT_LEVELS);
+
+  function warmTintAtlases() {
+    const seen = new Set();
+    for (const p of points) {
+      const key = pointTintKey(p.color);
+      const idx = (key[0] * TINT_LEVELS + key[1]) * TINT_LEVELS + key[2];
+      if (!seen.has(idx)) {
+        seen.add(idx);
+        tintAtlasesFlat[idx] = tintAtlas(key[0], key[1], key[2]);
+      }
+    }
+  }
+
+  // Заранее разложить по точкам их спрайт-ячейки — чтобы в кадре не искать букву в Map.
+  const glyphSx = new Int16Array(N);
+  const glyphSy = new Int16Array(N);
+  function mapGlyphs() {
+    glyphGrid();
+    for (let i = 0; i < N; i++) {
+      const pos = glyphPositions.get(points[i].letter);
+      if (!pos) continue;
+      glyphSx[i] = pos.sx;
+      glyphSy[i] = pos.sy;
+    }
+  }
+
+  // Пулы массивов — чтобы не аллоцировать 3700 объектов каждый кадр.
+  const ppx = new Float32Array(N);
+  const ppy = new Float32Array(N);
+  const pz = new Float32Array(N);
+  const psize = new Float32Array(N);
+  const pr = new Float32Array(N);
+  const pg = new Float32Array(N);
+  const pb = new Float32Array(N);
+  const palpha = new Float32Array(N);
+  const order = new Int32Array(N);
+  const active = new Uint8Array(N);
+
+  // Маска глубины: 256 корзин вместо полной сортировки 3700 точек на кадр.
+  // Порядок внутри корзины не важен для полупрозрачных букв, а ошибка по z
+  // при такой глубине сцены незаметна.
+  const BUCKETS = 256;
+  const bucketCount = new Int32Array(BUCKETS + 1);
+
   function draw(time, options = {}) {
     const w = width || canvas.width || 800;
     const h = height || canvas.height || 600;
@@ -441,69 +572,198 @@ export function createFlowerRenderer(canvas) {
 
     const unit = Math.min(w, h) * CAMERA.unitRatio;
     const growth = smoothstep(0, 3.5, time);
-    // Пока цветок растёт — он смотрит на зрителя и лишь чуть покачивается,
-    // а полное вращение начинается после раскрытия.
     const turning = Math.max(0, time - CAMERA.bloomAt);
     const angle = CAMERA.spin * turning + Math.sin(time * 0.6) * 0.14;
     const pitch = CAMERA.pitch + Math.sin(time * 0.17) * 0.015;
 
-    const drawn = [];
+    const ca = Math.cos(angle),
+      sa = Math.sin(angle);
+    const cp = Math.cos(pitch),
+      sp = Math.sin(pitch);
+    const lightX = -0.28,
+      lightY = -0.5,
+      lightZ = -1;
+    const lightLen = Math.hypot(lightX, lightY, lightZ);
+    const lx = lightX / lightLen,
+      ly = lightY / lightLen,
+      lz = lightZ / lightLen;
 
-    for (const point of bouquet.points) {
+    const halfW = w / 2;
+    const halfH = h / 2;
+    const sc = scatterAmount * 2.6;
+    const kScatter = clamp(scatterAmount * 1.1);
+    const unitScale = unit;
+    const fov = CAMERA.fov;
+    const dist = CAMERA.distance;
+
+    let visible = 0;
+
+    for (let i = 0; i < N; i++) {
+      const point = points[i];
       const g = clamp((growth - point.growAt) / 0.3);
-      if (g <= 0) continue;
+      if (g <= 0) {
+        active[i] = 0;
+        continue;
+      }
       const growScale = smoothstep(0, 1, g);
 
-      let pos;
-      if (point.kind === "petal" || point.kind === "sepal") {
-        pos = openPetal(point, clamp((growth - point.growAt) / 0.5));
+      let x, y, z;
+      const kind = point.kind;
+      if (kind === "petal" || kind === "sepal") {
+        // openPetal, развёрнутый инлайн
+        const e = smoothstep(0, 1, clamp((growth - point.growAt) / 0.5));
+        const st = point.start;
+        const an = point.anchor;
+        x = st[0] + (an[0] - st[0]) * e;
+        y = st[1] + (an[1] - st[1]) * e - Math.sin(Math.PI * e) * 0.12;
+        z = st[2] + (an[2] - st[2]) * e;
       } else {
-        pos = point.anchor;
+        const an = point.anchor;
+        x = an[0];
+        y = an[1];
+        z = an[2];
       }
 
-      // дыхание стебля и листьев
-      if (point.kind === "stem" || point.kind === "leaf") {
+      if (kind === "stem" || kind === "leaf") {
         const sway = Math.sin(time * 1.15 + point.seed * 6.2831) * 0.035;
-        pos = [pos[0] + sway * Math.max(0, pos[1] + 1.4) * 0.28, pos[1], pos[2]];
+        x = x + sway * Math.max(0, y + 1.4) * 0.28;
       }
 
-      let world = rotateY(pos, angle);
+      // rotateY
+      let wx = x * ca + z * sa;
+      let wy = y;
+      let wz = -x * sa + z * ca;
 
-      // разлёт
       if (scatterAmount > 0) {
-        const s = scatter(point, scatterAmount * 2.6);
-        world = v3.mix(world, s, clamp(scatterAmount * 1.1));
+        const sd = point.seed;
+        const delay = 1.6 * sd;
+        const fade = smoothstep(delay, delay + 1.58, sc);
+        if (fade > 0) {
+          const pos = point.position;
+          const vel = point.velocity;
+          const sx2 = pos[0] + vel[0] * fade;
+          const sy2 = pos[1] + vel[1] * fade;
+          const sz2 = pos[2] + vel[2] * fade;
+          wx = wx + (sx2 - wx) * kScatter;
+          wy = wy + (sy2 - wy) * kScatter;
+          wz = wz + (sz2 - wz) * kScatter;
+        }
       }
 
-      const view = rotateX(world, pitch);
-      const z = view[2] + CAMERA.distance;
-      const scale = CAMERA.fov / Math.max(0.6, z);
+      // rotateX
+      const vy = wy * cp - wz * sp;
+      const vz = wy * sp + wz * cp;
+      const dz = vz + dist;
+      const scale = fov / Math.max(0.6, dz);
 
-      const sx = w / 2 + view[0] * scale * unit;
-      const sy = h / 2 + view[1] * scale * unit;
+      const sxp = halfW + wx * scale * unitScale;
+      const syp = halfH + vy * scale * unitScale;
 
-      const nRot = rotateY(point.normal, angle);
-      const light = illuminate(nRot, point.color);
+      // Освещение: нормаль через rotateY + normalize + dot
+      const nrm = point.normal;
+      let nx = nrm[0] * ca + nrm[2] * sa;
+      let ny = nrm[1];
+      let nz = -nrm[0] * sa + nrm[2] * ca;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      let face = Math.abs(nx * lx + ny * ly + nz * lz);
+      face = face > 1 ? 1 : face;
+      const lit = 0.5 + 0.5 * Math.pow(face, 0.8);
+      const col = point.color;
 
-      drawn.push({ point, sx, sy, z, scale, light, growScale });
+      const glyphSize = Math.max(5.5, 0.14 * point.size * scale * unitScale);
+      // За пределами экрана букву не рисуем: во время разлёта это экономит
+      // до четверти всех вызовов, а на заставке и в карточке — тем более.
+      const margin = glyphSize * 0.6;
+      if (sxp < -margin || sxp > w + margin || syp < -margin || syp > h + margin) {
+        active[i] = 0;
+        continue;
+      }
+      ppx[i] = sxp;
+      ppy[i] = syp;
+      pz[i] = dz;
+      psize[i] = glyphSize;
+      pr[i] = col[0] * lit;
+      pg[i] = col[1] * lit;
+      pb[i] = col[2] * lit;
+      palpha[i] =
+        (0.08 + 0.92 * smoothstep(0.02, 0.75, growScale)) * dim;
+      active[i] = 1;
+      visible++;
     }
 
-    drawn.sort((a, b) => b.z - a.z);
+    if (!visible) return { count: 0, time };
 
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    for (const d of drawn) {
-      const { point, sx, sy, scale, light, growScale } = d;
-      const alpha = (0.08 + 0.92 * smoothstep(0.02, 0.75, growScale)) * dim;
-      const px = Math.max(5.5, 0.14 * point.size * scale * unit);
-      ctx.font = `${px.toFixed(1)}px Georgia, "Times New Roman", "PT Serif", serif`;
-      ctx.fillStyle = `rgba(${Math.round(light[0])},${Math.round(light[1])},${Math.round(light[2])},${alpha.toFixed(3)})`;
-      ctx.fillText(point.letter, sx, sy);
+    // ————— Раскладываем по корзинам глубины (дальние раньше) —————
+    let zMin = Infinity,
+      zMax = -Infinity;
+    for (let i = 0; i < N; i++) {
+      if (!active[i]) continue;
+      const z = pz[i];
+      if (z < zMin) zMin = z;
+      if (z > zMax) zMax = z;
+    }
+    if (!isFinite(zMin)) return { count: 0, time };
+    const zSpan = Math.max(1e-6, zMax - zMin);
+    bucketCount.fill(0);
+    for (let i = 0; i < N; i++) {
+      if (!active[i]) continue;
+      const b = Math.min(BUCKETS - 1, ((pz[i] - zMin) / zSpan) * (BUCKETS - 1)) | 0;
+      bucketCount[b + 1]++;
+    }
+    for (let b = 0; b < BUCKETS; b++) bucketCount[b + 1] += bucketCount[b];
+    {
+      // обратный проход, чтобы внутри корзины сохранить исходный порядок
+      for (let i = N - 1; i >= 0; i--) {
+        if (!active[i]) continue;
+        const b = Math.min(BUCKETS - 1, ((pz[i] - zMin) / zSpan) * (BUCKETS - 1)) | 0;
+        order[--bucketCount[b + 1]] = i;
+      }
     }
 
-    return { count: drawn.length, time };
+    // ————— Рисуем спрайты —————
+    ctx.imageSmoothingEnabled = true;
+
+    const invTint = (TINT_LEVELS - 1) / 255;
+    for (let k = 0; k < visible; k++) {
+      const i = order[k];
+      const size = psize[i];
+      // квантование цвета без аллокаций
+      let rq = (pr[i] * invTint + 0.5) | 0;
+      let gq = (pg[i] * invTint + 0.5) | 0;
+      let bq = (pb[i] * invTint + 0.5) | 0;
+      if (rq > TINT_LEVELS - 1) rq = TINT_LEVELS - 1;
+      if (gq > TINT_LEVELS - 1) gq = TINT_LEVELS - 1;
+      if (bq > TINT_LEVELS - 1) bq = TINT_LEVELS - 1;
+      if (rq < 0) rq = 0;
+      if (gq < 0) gq = 0;
+      if (bq < 0) bq = 0;
+      // оттенок считается по освещению, поэтому спрайт под него может понадобиться
+      // впервые прямо в кадре — соберём и запомним
+      const atlas = tintAtlasesFlat[(rq * TINT_LEVELS + gq) * TINT_LEVELS + bq] ||
+        tintAtlas(rq, gq, bq);
+      ctx.globalAlpha = palpha[i];
+      ctx.drawImage(
+        atlas,
+        glyphSx[i],
+        glyphSy[i],
+        GLYPH_PX,
+        GLYPH_PX,
+        ppx[i] - size * 0.5,
+        ppy[i] - size * 0.5,
+        size,
+        size,
+      );
+    }
+    ctx.globalAlpha = 1;
+
+    return { count: visible, time };
   }
+
+  mapGlyphs();
+  warmTintAtlases();
 
   return { canvas, ctx, bouquet, resize, draw };
 }
