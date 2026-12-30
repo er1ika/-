@@ -12,6 +12,9 @@ const bad = (s) => console.log("  ✗ " + s);
 const info = (s) => console.log("  • " + s);
 const hint = (s) => console.log("    → " + s);
 
+import { loadEnv } from "./env.mjs";
+loadEnv();
+
 const token = process.env.BOT_TOKEN || "";
 const webAppUrl = (process.env.WEBAPP_URL || "").replace(/\/+$/, "");
 

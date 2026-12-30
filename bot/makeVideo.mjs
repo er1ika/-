@@ -7,6 +7,9 @@
  * На выходе — mp4, который можно просто перетащить в чат Telegram.
  */
 import { renderGiftVideo, VIDEO } from "./renderVideo.mjs";
+import { loadEnv } from "./env.mjs";
+
+loadEnv();
 
 function arg(name, fallback = "") {
   const i = process.argv.indexOf(`--${name}`);

@@ -26,6 +26,11 @@
 import { Bot, InlineKeyboard, InputFile } from "grammy";
 import { unlink } from "node:fs/promises";
 import { createGiftStore } from "./store.mjs";
+import { loadEnv } from "./env.mjs";
+
+// Токен можно положить в файл .env рядом с проектом — тогда не нужны
+// переменные в командной строке (удобно на Windows).
+loadEnv();
 
 const escapeHtml = (s) =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
