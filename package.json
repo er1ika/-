@@ -5,6 +5,14 @@
   "type": "module",
   "description": "Сияющие лилии — подарок из светящихся букв. Нежность в каждом символе.",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "bot": "node bot/bot.mjs",
+    "test:bot": "node bot/bot.test.mjs"
+  },
+  "dependencies": {
+    "grammy": "^1.48.1"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

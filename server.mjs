@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createGiftStore } from "./bot/store.mjs";
 
 const root = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const port = Number(process.env.PORT || 4173);
@@ -33,10 +34,31 @@ const MIME = {
   ".md": "text/markdown; charset=utf-8",
 };
 
+const gifts = createGiftStore(process.env.GIFTS_FILE || undefined);
+
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     let pathname = decodeURIComponent(url.pathname);
+
+    // API для Telegram-бота: отдать пожелание по короткому id
+    const apiMatch = pathname.match(/^\/api\/gift\/([A-Za-z0-9_-]{1,32})$/);
+    if (apiMatch) {
+      const gift = await gifts.get(apiMatch[1]);
+      if (!gift) {
+        res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "access-control-allow-origin": "*",
+      });
+      res.end(JSON.stringify(gift));
+      return;
+    }
+
     if (pathname.endsWith("/")) pathname += "index.html";
 
     // защита от выхода за пределы каталога

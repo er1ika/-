@@ -24,11 +24,16 @@ const TIMELINE = {
   scatterEnd: 11.6, // разлёт закончен
 };
 
-/** Персонализация через адрес: ?to=Аня&wish=... */
+/**
+ * Персонализация через адрес.
+ *   ?to=Аня&from=Артём&wish=...   — всё прямо в ссылке
+ *   ?g=<id>                       — подарок из Telegram-бота (/api/gift/<id>)
+ */
 const params = new URLSearchParams(window.location.search);
-const to = (params.get("to") || "").trim().slice(0, 24);
-const wish = (params.get("wish") || CARD.wish).trim().slice(0, 160) || CARD.wish;
-const from = (params.get("from") || "").trim().slice(0, 24);
+let to = (params.get("to") || "").trim().slice(0, 24);
+let wish = (params.get("wish") || "").trim().slice(0, 160);
+let from = (params.get("from") || "").trim().slice(0, 24);
+const giftId = (params.get("g") || "").trim().slice(0, 32);
 
 const renderer = createFlowerRenderer(canvas);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -87,9 +92,27 @@ function loop(now) {
   rafId = requestAnimationFrame(loop);
 }
 
+function applyGift(gift) {
+  if (!gift) return;
+  if (gift.to) to = String(gift.to).slice(0, 24);
+  if (gift.from) from = String(gift.from).slice(0, 24);
+  if (gift.wish) wish = String(gift.wish).slice(0, 160);
+}
+
+async function loadGiftFromBot() {
+  if (!giftId) return;
+  try {
+    const res = await fetch(`/api/gift/${encodeURIComponent(giftId)}`, { cache: "no-store" });
+    if (!res.ok) return;
+    applyGift(await res.json());
+  } catch {
+    // открыли файл напрямую или сервер без /api — просто остаёмся с тем, что есть
+  }
+}
+
 function showCard() {
   cardTitle.textContent = CARD.title;
-  cardWish.textContent = wish;
+  cardWish.textContent = wish || CARD.wish;
   cardEyebrow.textContent = "для тебя";
 
   // Имя вставляется как есть, без падежей: «Аня, это тебе» / «— Артём».
@@ -111,7 +134,7 @@ function start() {
   elapsed = 0;
   lastFrame = 0;
 
-  caption.textContent = wish;
+  caption.textContent = wish || CARD.wish;
   caption.classList.remove("is-visible");
 
   intro.classList.add("is-leaving");
@@ -157,10 +180,12 @@ function restart() {
 }
 
 // ————— Запуск —————
-function boot() {
+async function boot() {
   resize();
   drawIdle();
   if (!reduceMotion) rafId = requestAnimationFrame(idleLoop);
+  // подарок из бота подгружаем фоном: заставка не ждёт сеть
+  await loadGiftFromBot();
 }
 
 window.addEventListener("resize", () => {
