@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#04050a" />
+    <meta name="description" content="Сияющие лилии — подарок, написанный буквами. Нежность в каждом символе." />
+    <title>Сияющие лилии</title>
+    <style>
+:root {
+  --bg: #04050a;
+  --ink: #f2e9df;
+  --ink-soft: rgba(242, 233, 223, 0.62);
+  --rose: #f6c9c3;
+  --mint: #b9dcc6;
+  --serif: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", "PT Serif", serif;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  overflow: hidden;
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 42%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.55) 100%),
+    linear-gradient(180deg, rgba(4, 5, 10, 0.85) 0%, rgba(4, 5, 10, 0) 22%, rgba(4, 5, 10, 0) 78%, rgba(4, 5, 10, 0.9) 100%);
+  z-index: 3;
+}
+
+/* ————— Заставка ————— */
+
+.intro {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.55rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  transition: opacity 900ms ease, transform 900ms ease, filter 900ms ease;
+}
+
+.intro.is-leaving {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.985);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.intro__mark {
+  color: var(--rose);
+  filter: drop-shadow(0 0 22px rgba(246, 201, 195, 0.45));
+  animation: breathe 6s ease-in-out infinite;
+}
+
+.intro__title {
+  margin: 0.4rem 0 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 7vw, 2.9rem);
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: #fff3e8;
+}
+
+.intro__sub {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1rem, 3.4vw, 1.25rem);
+  color: var(--ink-soft);
+}
+
+.intro__button {
+  margin-top: 1.7rem;
+  padding: 0.95rem 2.1rem;
+  border: 1px solid rgba(246, 201, 195, 0.42);
+  border-radius: 999px;
+  background: radial-gradient(120% 140% at 50% 0%, rgba(255, 236, 222, 0.22), rgba(255, 236, 222, 0.05) 60%, rgba(255, 236, 222, 0.02));
+  color: #fff4e9;
+  font-family: var(--serif);
+  font-size: clamp(1.05rem, 3.6vw, 1.25rem);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform 260ms ease, border-color 260ms ease, box-shadow 260ms ease, background 260ms ease;
+  box-shadow: 0 0 0 rgba(255, 214, 200, 0);
+}
+
+.intro__button:hover,
+.intro__button:focus-visible {
+  border-color: rgba(255, 226, 214, 0.8);
+  box-shadow: 0 0 34px rgba(255, 205, 190, 0.28);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.intro__button:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.intro__hint {
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(242, 233, 223, 0.36);
+}
+
+/* ————— Подпись под цветком ————— */
+
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(2.2rem, 8vh, 5rem);
+  z-index: 4;
+  margin: 0;
+  padding: 0 1.5rem;
+  transform: translateX(-50%);
+  font-family: var(--serif);
+  font-size: clamp(1.05rem, 3.6vw, 1.35rem);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: rgba(255, 244, 232, 0.9);
+  text-shadow: 0 0 26px rgba(255, 220, 205, 0.35);
+  opacity: 0;
+  transition: opacity 1400ms ease;
+  pointer-events: none;
+}
+
+.caption.is-visible {
+  opacity: 1;
+}
+
+/* ————— Карточка ————— */
+
+.card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  width: min(32rem, calc(100vw - 2.5rem));
+  padding: clamp(1.6rem, 5vw, 2.4rem) clamp(1.4rem, 5vw, 2.6rem);
+  transform: translate(-50%, -50%) scale(0.97);
+  border-radius: 26px;
+  border: 1px solid rgba(255, 235, 222, 0.16);
+  background: linear-gradient(180deg, rgba(20, 16, 22, 0.82), rgba(8, 9, 15, 0.88));
+  backdrop-filter: blur(14px);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 244, 235, 0.08);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1100ms ease, transform 1100ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.card.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.card__glow {
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 18rem;
+  background: radial-gradient(50% 60% at 50% 40%, rgba(255, 206, 190, 0.25), rgba(255, 206, 190, 0) 70%);
+  pointer-events: none;
+}
+
+.card__eyebrow {
+  margin: 0 0 0.7rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: rgba(255, 226, 214, 0.5);
+}
+
+.card__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(1.7rem, 6vw, 2.35rem);
+  color: #fff5ec;
+}
+
+.card__wish {
+  margin: 0.75rem 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.05rem, 3.6vw, 1.3rem);
+  color: rgba(255, 238, 228, 0.86);
+}
+
+.card__sign {
+  margin: 1.1rem 0 0;
+  min-height: 1.2em;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  color: rgba(185, 220, 198, 0.8);
+}
+
+.card__again {
+  margin-top: 1.5rem;
+  padding: 0.6rem 1.4rem;
+  border: 1px solid rgba(255, 235, 222, 0.24);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 242, 232, 0.82);
+  font-family: inherit;
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 220ms ease, color 220ms ease, background 220ms ease;
+}
+
+.card__again:hover,
+.card__again:focus-visible {
+  border-color: rgba(255, 226, 214, 0.6);
+  background: rgba(255, 226, 214, 0.06);
+  color: #fff6ee;
+  outline: none;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__mark {
+    animation: none;
+  }
+  .intro,
+  .card,
+  .caption {
+    transition-duration: 200ms;
+  }
+}
+
+</style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <canvas id="scene" aria-label="Цветок из светящихся букв" role="img"></canvas>
+
+      <!-- Заставка «конверта» -->
+      <section class="intro" id="intro" aria-labelledby="intro-title">
+        <div class="intro__mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" role="presentation">
+            <g fill="currentColor" opacity="0.92">
+              <ellipse cx="32" cy="19" rx="9" ry="13" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(72 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(144 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(216 32 32)" />
+              <ellipse cx="32" cy="19" rx="9" ry="13" transform="rotate(288 32 32)" />
+            </g>
+            <circle cx="32" cy="32" r="4.2" fill="#fff6ea" opacity="0.95" />
+          </svg>
+        </div>
+        <h1 class="intro__title" id="intro-title">У меня для тебя кое-что…</h1>
+        <p class="intro__sub" id="intro-sub">Пусть согревает.</p>
+        <button class="intro__button" id="open-gift" type="button">
+          <span>Открыть подарок</span>
+        </button>
+        <p class="intro__hint" id="intro-hint">Нажми — и цветок распустится</p>
+      </section>
+
+      <!-- Подпись под цветком -->
+      <p class="caption" id="caption" aria-live="polite"></p>
+
+      <!-- Карточка после разлёта лепестков -->
+      <section class="card" id="card" hidden aria-labelledby="card-title">
+        <div class="card__glow" aria-hidden="true"></div>
+        <p class="card__eyebrow" id="card-eyebrow">для тебя</p>
+        <h2 class="card__title" id="card-title">Сияющие лилии</h2>
+        <p class="card__wish" id="card-wish">Нежность в каждом символе.</p>
+        <p class="card__sign" id="card-sign"></p>
+        <button class="card__again" id="again" type="button">Показать ещё раз</button>
+      </section>
+
+      <div class="vignette" aria-hidden="true"></div>
+    </div>
+
+    <script type="module">
+/*
+ * Сияющие лилии — «Нежность в каждом символе»
+ *
+ * Ядро подарка. Рисует на обычном 2D-холсте (canvas 2D), без DOM —
+ * поэтому один и тот же код работает и на сайте, и в офлайн-рендере кадров.
+ *
+ * Мир: x — вправо, y — вниз, z — от зрителя вглубь (−z — к зрителю).
+ * Цветок «смотрит» на зрителя и медленно вращается вокруг вертикальной оси,
+ * как монетка. Каждая точка цветка — буква.
+ */
+
+// ————————————————————————————————————————————————
+// 1. Слова.
+// ————————————————————————————————————————————————
+const LETTERS = [..."СИЯЮЩИЕ ЛИЛИИ"];
+const WORDS = ["НЕЖНОСТЬ", "В КАЖДОМ СИМВОЛЕ"];
+const WORD_STREAM = WORDS.join("");
+
+const CARD = {
+  title: "Сияющие лилии",
+  wish: "Нежность в каждом символе.",
+};
+
+// ————————————————————————————————————————————————
+// 2. Математика.
+// ————————————————————————————————————————————————
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+
+const smoothstep = (edge0, edge1, x) => {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-9), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+const mix = (a, b, t) => a + (b - a) * t;
+const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+
+/** Детерминированный ГПСЧ (mulberry32): подарок одинаков при каждом запуске. */
+const rng = (seed) => {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+const v3 = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  mix: (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
+  norm: (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  },
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+};
+
+const rotateY = (p, a) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+};
+
+const rotateX = (p, a) => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+};
+
+// ————————————————————————————————————————————————
+// 3. Палитра: кремовое тепло сверху, лунная мята и зелень снизу.
+// ————————————————————————————————————————————————
+const PALETTE = {
+  petalCream: [255, 246, 234],
+  petalPeach: [255, 229, 209],
+  petalRose: [247, 205, 197],
+  petalMint: [216, 234, 219],
+  core: [232, 244, 220],
+  coreDeep: [150, 190, 152],
+  leaf: [132, 186, 146],
+  leafDeep: [78, 124, 94],
+  stem: [126, 176, 136],
+  stemDeep: [70, 112, 86],
+};
+
+const STOPS = [
+  { at: 0.0, c: PALETTE.petalCream },
+  { at: 0.3, c: PALETTE.petalPeach },
+  { at: 0.58, c: PALETTE.petalRose },
+  { at: 0.8, c: PALETTE.petalMint },
+  { at: 1.0, c: PALETTE.stemDeep },
+];
+
+function paletteAt(tc) {
+  const t = clamp(tc);
+  let i = 0;
+  while (i < STOPS.length - 2 && t > STOPS[i + 1].at) i++;
+  const a = STOPS[i];
+  const b = STOPS[i + 1];
+  return mix3(a.c, b.c, clamp((t - a.at) / (b.at - a.at || 1e-9)));
+}
+
+/**
+ * Свет на букве: ярче всего, когда нормаль смотрит на зрителя и чуть вверх.
+ * normal — нормаль точки в мире; color — цвет «краски».
+ */
+function illuminate(normal, color) {
+  const n = v3.norm(normal);
+  // Свет двусторонний: цветок светится сам, поэтому и «изнанка» читается,
+  // но лицевая сторона (нормаль к зрителю) — ярче.
+  const light = v3.norm([-0.28, -0.5, -1]);
+  const face = Math.abs(v3.dot(n, light));
+  const lit = 0.5 + 0.5 * Math.pow(face, 0.8);
+  return [color[0] * lit, color[1] * lit, color[2] * lit];
+}
+
+// ————————————————————————————————————————————————
+// 4. Геометрия.
+// ————————————————————————————————————————————————
+const CONFIG = {
+  head: { cx: 0, cy: -2.05 },
+  stem: { top: -1.72, bottom: 4.7, width: 0.15, bands: 46, sway: 0.12, count: 330 },
+  petals: {
+    count: 6,
+    each: 430,
+    length: 3.0,
+    width: 1.92,
+    base: 0.1,
+    cup: 0.3,
+  },
+  sepal: { count: 3, each: 130, length: 2.1, width: 0.62 },
+  leaves: [
+    { at: 0.3, dir: 1, size: 1.3, count: 150 },
+    { at: 0.52, dir: -1, size: 1.08, count: 120 },
+    { at: 0.73, dir: 1, size: 0.88, count: 90 },
+  ],
+  core: { count: 110, radius: 0.52 },
+  burst: 1.5,
+};
+
+/** Полуширина лепестка в долях от максимума: «ложка» с округлым кончиком. */
+const PETAL_PROFILE = [
+  [0, 0.34],
+  [0.12, 0.52],
+  [0.28, 0.8],
+  [0.48, 0.97],
+  [0.7, 1.0],
+  [0.87, 0.85],
+  [0.96, 0.52],
+  [1, 0.1],
+];
+
+function profileAt(u) {
+  for (let i = 0; i < PETAL_PROFILE.length - 1; i++) {
+    const [u0, w0] = PETAL_PROFILE[i];
+    const [u1, w1] = PETAL_PROFILE[i + 1];
+    if (u >= u0 && u <= u1) {
+      const k = (u - u0) / (u1 - u0 || 1e-9);
+      return w0 + (w1 - w0) * (k * k * (3 - 2 * k));
+    }
+  }
+  return 0.06;
+}
+
+function buildBouquet() {
+  const r = rng(20261231);
+  const C = CONFIG;
+  const head = C.head;
+  const points = [];
+
+  let cursor = 0;
+  const nextLetter = () => WORD_STREAM[cursor++ % WORD_STREAM.length];
+
+  // —— 4.1 Лепестки — главный объём. Случайная выборка внутри силуэта:
+  // так буквы лежат «облаком», а не строчками.
+  for (let p = 0; p < C.petals.count; p++) {
+    const phi = (p / C.petals.count) * Math.PI * 2 + 0.18;
+    const cp = Math.cos(phi);
+    const sp = Math.sin(phi);
+
+    const petalPoints = [];
+    for (let i = 0; i < C.petals.each; i++) {
+      let u, v;
+      do {
+        u = r();
+        v = r() * 2 - 1;
+      } while (Math.abs(v) > profileAt(u));
+
+      const half = 0.5 * C.petals.width * profileAt(u);
+      const along = C.petals.base + u * C.petals.length + (r() - 0.5) * 0.1;
+      const across = v * half;
+
+      // «лодочка»: края лепестка уходят вглубь, кончик чуть загибается
+      const lz = C.petals.cup * v * v * (0.6 + u) + Math.pow(u, 4) * 0.34 + (r() - 0.5) * 0.05;
+
+      // небольшая «насечка» на кончике лилии
+      const notch = Math.pow(u, 6) * 0.16 * (0.6 - Math.abs(v));
+
+      const rx = along - notch;
+      const anchor = [head.cx + rx * cp - across * sp, head.cy + rx * sp + across * cp, lz];
+
+      // раскрытие начинается из плотного бутона в серединке
+      const start = [
+        head.cx + (r() - 0.5) * 0.26,
+        head.cy + 0.15 + (r() - 0.5) * 0.34,
+        -0.3 + (r() - 0.5) * 0.3,
+      ];
+
+      // нормаль: от центра наружу, слегка навстречу зрителю
+      const nLocal = v3.norm([0.3 + lz * 0.7, v * 0.85, -0.9]);
+      const normal = [nLocal[0] * cp - nLocal[1] * sp, nLocal[0] * sp + nLocal[1] * cp, nLocal[2]];
+
+      // цвет: сердцевина холоднее и глубже, кончики — тепло-кремовые
+      const warmT = clamp(0.06 + Math.pow(u, 0.8) * 0.6 + (1 - Math.abs(v)) * 0.05 + (r() - 0.5) * 0.08);
+      const down = Math.max(0, sp); // лепестки, смотрящие вниз, — зеленее
+      const color = paletteAt(clamp(0.92 - warmT * 0.86 + down * 0.22 + (r() - 0.5) * 0.06));
+
+      const seed = r();
+      petalPoints.push({
+        kind: "petal",
+        anchor,
+        start,
+        position: anchor,
+        velocity: [
+          (rx * cp - across * sp) * 0.2 + (r() - 0.5) * 0.45,
+          (rx * sp + across * cp) * 0.2 - 0.55 + (r() - 0.5) * 0.35,
+          (r() - 0.5) * 0.5,
+        ],
+        normal,
+        color,
+        seed,
+        letter: nextLetter(),
+        growAt: 0.07 + u * 0.4,
+        size: mix(0.74, 1.16, r()) * mix(1.08, 0.88, u),
+      });
+    }
+
+    // Буквы на лепестке идут по порядку — от сердцевины к кончику,
+    // поэтому вдоль лепестка читается фраза.
+    petalPoints.sort((a, b) => a.anchor[0] - b.anchor[0] || a.anchor[1] - b.anchor[1]);
+    for (let i = 0; i < petalPoints.length; i++) {
+      petalPoints[i].letter = WORD_STREAM[(cursor + i) % WORD_STREAM.length];
+    }
+    cursor += petalPoints.length;
+    for (const pp of petalPoints) points.push(pp);
+  }
+
+  // —— 4.2 Чашелистики: три узких паруса под цветком.
+  for (let s = 0; s < C.sepal.count; s++) {
+    const phi = Math.PI / 2 + (s - (C.sepal.count - 1) / 2) * 0.68;
+    const cp = Math.cos(phi);
+    const sp = Math.sin(phi);
+    for (let i = 0; i < C.sepal.each; i++) {
+      let u, v;
+      do {
+        u = r();
+        v = r() * 2 - 1;
+      } while (Math.abs(v) > Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.8));
+      const half = 0.5 * C.sepal.width * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.8);
+      const along = 0.04 + u * C.sepal.length;
+      const across = v * half;
+      const anchor = [head.cx + along * cp - across * sp, head.cy + along * sp + across * cp, 0.18 * u * u];
+      points.push({
+        kind: "sepal",
+        anchor,
+        start: anchor,
+        position: anchor,
+        velocity: [along * cp * 0.35, along * sp * 0.35 + 0.25, (r() - 0.5) * 0.3],
+        normal: v3.norm([0.1, v * 0.4, -1]),
+        color: paletteAt(clamp(0.82 + r() * 0.18)),
+        seed: r(),
+        letter: nextLetter(),
+        growAt: 0.28 + u * 0.24,
+        size: 0.78 + r() * 0.2,
+      });
+    }
+  }
+
+  // —— 4.3 Сердцевина: светлое «дыхание» в центре чашечки.
+  for (let i = 0; i < C.core.count; i++) {
+    const a = r() * Math.PI * 2;
+    const rr = Math.pow(r(), 0.65) * C.core.radius;
+    const anchor = [head.cx + Math.cos(a) * rr, head.cy + Math.sin(a) * rr * 0.95, -0.5 + (r() - 0.5) * 0.3];
+    points.push({
+      kind: "core",
+      anchor,
+      start: anchor,
+      position: anchor,
+      velocity: [Math.cos(a) * 0.55, Math.sin(a) * 0.55, -0.35 * r()],
+      normal: v3.norm([Math.cos(a) * 0.35, Math.sin(a) * 0.35, -1]),
+      color: mix3(PALETTE.core, PALETTE.coreDeep, Math.pow(r(), 1.8) * 0.9),
+      seed: r(),
+      letter: nextLetter(),
+      growAt: 0.04,
+      size: 0.7 + r() * 0.3,
+    });
+  }
+
+  // —— 4.4 Стебель: лёгкая дуга, буквы «рассыпаны» по толщине.
+  {
+    const { top, bottom, width, bands, sway, count } = C.stem;
+    for (let i = 0; i < count; i++) {
+      const t = Math.pow(r(), 1.05);
+      const y = mix(top, bottom, t);
+      const curveX = Math.sin(t * 2.4) * sway * t;
+      const a = r() * Math.PI * 2;
+      const rad = width * Math.pow(r(), 0.6) * (0.5 + 0.7 * t);
+      const anchor = [curveX + Math.cos(a) * rad, y, 0.35 + Math.sin(a) * rad * 0.8];
+      points.push({
+        kind: "stem",
+        anchor,
+        start: anchor,
+        position: anchor,
+        velocity: [Math.cos(a) * 0.4 + curveX * 0.12, 0.3 + r() * 0.45, Math.sin(a) * 0.35],
+        normal: v3.norm([Math.cos(a), Math.sin(a) * 0.3, -Math.abs(Math.sin(a)) - 0.3]),
+        color: mix3(PALETTE.stem, PALETTE.stemDeep, clamp(t * 0.75 + r() * 0.3)),
+        seed: r(),
+        letter: nextLetter(),
+        growAt: t * 0.3,
+        size: mix(0.66, 1.0, t),
+      });
+    }
+  }
+
+  // —— 4.5 Листья: по одному на каждом ярусе.
+  {
+    const { top, bottom } = C.stem;
+    for (const leaf of C.leaves) {
+      const y0 = mix(top, bottom, leaf.at);
+      const dir = leaf.dir;
+      for (let i = 0; i < leaf.count; i++) {
+        let u, v;
+        do {
+          u = r();
+          v = r() * 2 - 1;
+        } while (Math.abs(v) > Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.75));
+        const half = leaf.size * 0.3 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.75);
+        const x = dir * (0.03 + u * leaf.size * 0.95) + v * half * 0.5;
+        const y = y0 - u * leaf.size * 0.62 - Math.abs(v) * half * 0.3;
+        const anchor = [x, y, 0.1 * Math.sin(u * 3.1)];
+        points.push({
+          kind: "leaf",
+          anchor,
+          start: anchor,
+          position: anchor,
+          velocity: [dir * (0.4 + r() * 0.35), 0.1 + r() * 0.35, (r() - 0.5) * 0.3],
+          normal: v3.norm([dir * 0.4, -0.65, -0.65]),
+          color: mix3(PALETTE.leaf, PALETTE.leafDeep, clamp(u * 0.45 + r() * 0.4)),
+          seed: r(),
+          letter: nextLetter(),
+          growAt: 0.15 + leaf.at * 0.28 + u * 0.12,
+          size: 0.74 + r() * 0.26,
+        });
+      }
+    }
+  }
+
+  return { points, time: 0 };
+}
+
+// ————————————————————————————————————————————————
+// 5. Анимация.
+// ————————————————————————————————————————————————
+
+/** Раскрытие: точка едет из бутона на своё место на лепестке. */
+function openPetal(point, t) {
+  const e = smoothstep(0, 1, clamp(t));
+  const p = v3.mix(point.start, point.anchor, e);
+  return [p[0], p[1] - Math.sin(Math.PI * e) * 0.12, p[2]];
+}
+
+/** Рассеивание: после задержки точка улетает по своему вектору. */
+function scatter(point, t) {
+  const delay = 1.6 * point.seed;
+  const fade = smoothstep(delay, delay + 1.58, t);
+  return v3.add(point.position, v3.scale(point.velocity, fade));
+}
+
+/** Позиция точки в мире в момент времени t (секунды с начала). */
+function pointAt(point, t) {
+  const growth = smoothstep(0, 3.5, t);
+  if (point.kind === "petal" || point.kind === "sepal") {
+    return openPetal(point, (growth - point.growAt) / 0.5);
+  }
+  return point.anchor;
+}
+
+// ————————————————————————————————————————————————
+// 6. Камера и кадр.
+// ————————————————————————————————————————————————
+const CAMERA = {
+  distance: 14,
+  pitch: 0.16,
+  fov: 3.1,
+  unitRatio: 0.62,
+  spin: 0.3, // рад/сек — один оборот примерно за 21 секунду
+  bloomAt: 3.5, // к этому моменту цветок раскрыт и смотрит на зрителя
+};
+
+function createFlowerRenderer(canvas) {
+  const ctx = canvas.getContext("2d");
+  const bouquet = buildBouquet();
+
+  let dpr = 1;
+  let width = 0;
+  let height = 0;
+
+  function resize(w, h, ratio = 1) {
+    dpr = ratio;
+    width = w;
+    height = h;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    if (canvas.style) {
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+    }
+  }
+
+  /**
+   * Рисует кадр.
+   * @param {number} time секунды с начала
+   * @param {{scatter?: number, background?: boolean, dim?: number}} options
+   */
+  function draw(time, options = {}) {
+    const w = width || canvas.width || 800;
+    const h = height || canvas.height || 600;
+    const scatterAmount = clamp(options.scatter ?? 0);
+    const dim = clamp(options.dim ?? 1);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (options.background !== false) {
+      ctx.fillStyle = "#04050a";
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+    }
+
+    const unit = Math.min(w, h) * CAMERA.unitRatio;
+    const growth = smoothstep(0, 3.5, time);
+    // Пока цветок растёт — он смотрит на зрителя и лишь чуть покачивается,
+    // а полное вращение начинается после раскрытия.
+    const turning = Math.max(0, time - CAMERA.bloomAt);
+    const angle = CAMERA.spin * turning + Math.sin(time * 0.6) * 0.14;
+    const pitch = CAMERA.pitch + Math.sin(time * 0.17) * 0.015;
+
+    const drawn = [];
+
+    for (const point of bouquet.points) {
+      const g = clamp((growth - point.growAt) / 0.3);
+      if (g <= 0) continue;
+      const growScale = smoothstep(0, 1, g);
+
+      let pos;
+      if (point.kind === "petal" || point.kind === "sepal") {
+        pos = openPetal(point, clamp((growth - point.growAt) / 0.5));
+      } else {
+        pos = point.anchor;
+      }
+
+      // дыхание стебля и листьев
+      if (point.kind === "stem" || point.kind === "leaf") {
+        const sway = Math.sin(time * 1.15 + point.seed * 6.2831) * 0.035;
+        pos = [pos[0] + sway * Math.max(0, pos[1] + 1.4) * 0.28, pos[1], pos[2]];
+      }
+
+      let world = rotateY(pos, angle);
+
+      // разлёт
+      if (scatterAmount > 0) {
+        const s = scatter(point, scatterAmount * 2.6);
+        world = v3.mix(world, s, clamp(scatterAmount * 1.1));
+      }
+
+      const view = rotateX(world, pitch);
+      const z = view[2] + CAMERA.distance;
+      const scale = CAMERA.fov / Math.max(0.6, z);
+
+      const sx = w / 2 + view[0] * scale * unit;
+      const sy = h / 2 + view[1] * scale * unit;
+
+      const nRot = rotateY(point.normal, angle);
+      const light = illuminate(nRot, point.color);
+
+      drawn.push({ point, sx, sy, z, scale, light, growScale });
+    }
+
+    drawn.sort((a, b) => b.z - a.z);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const d of drawn) {
+      const { point, sx, sy, scale, light, growScale } = d;
+      const alpha = (0.08 + 0.92 * smoothstep(0.02, 0.75, growScale)) * dim;
+      const px = Math.max(5.5, 0.14 * point.size * scale * unit);
+      ctx.font = `${px.toFixed(1)}px Georgia, "Times New Roman", "PT Serif", serif`;
+      ctx.fillStyle = `rgba(${Math.round(light[0])},${Math.round(light[1])},${Math.round(light[2])},${alpha.toFixed(3)})`;
+      ctx.fillText(point.letter, sx, sy);
+    }
+
+    return { count: drawn.length, time };
+  }
+
+  return { canvas, ctx, bouquet, resize, draw };
+}
+
+
+/*
+ * Сияющие лилии — «оркестровка» подарка.
+ * Здесь только время и экраны; считает и рисует — lilies.js.
+ */
+
+
+const $ = (id) => document.getElementById(id);
+
+const canvas = $("scene");
+const intro = $("intro");
+const openBtn = $("open-gift");
+const caption = $("caption");
+const card = $("card");
+const cardTitle = $("card-title");
+const cardWish = $("card-wish");
+const cardSign = $("card-sign");
+const cardEyebrow = $("card-eyebrow");
+const againBtn = $("again");
+
+// ————— Сценарий, секунды с нажатия «Открыть подарок» —————
+const TIMELINE = {
+  captionAt: 2.8, // подпись под цветком
+  scatterStart: 8.2, // лепестки начинают разлетаться
+  scatterEnd: 11.6, // разлёт закончен
+};
+
+/**
+ * Персонализация через адрес.
+ *   ?to=Аня&from=Артём&wish=...   — всё прямо в ссылке
+ *   ?g=<id>                       — подарок из Telegram-бота (/api/gift/<id>)
+ */
+const params = new URLSearchParams(window.location.search);
+let to = (params.get("to") || "").trim().slice(0, 24);
+let wish = (params.get("wish") || "").trim().slice(0, 160);
+let from = (params.get("from") || "").trim().slice(0, 24);
+const giftId = (params.get("g") || "").trim().slice(0, 32);
+
+const renderer = createFlowerRenderer(canvas);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let phase = "intro"; // intro | bloom | scatter | card
+let elapsed = 0; // секунды с начала цветения
+let lastFrame = 0;
+let rafId = 0;
+let started = false;
+let introTimer = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.resize(window.innerWidth, window.innerHeight, dpr);
+}
+
+function frameState() {
+  const scatter = clamp(
+    (elapsed - TIMELINE.scatterStart) / (TIMELINE.scatterEnd - TIMELINE.scatterStart),
+  );
+  return { scatter, dim: phase === "card" ? 0.34 : 1 };
+}
+
+/** Тихий кадр заставки: призрак цветка в темноте. */
+function drawIdle(dim = 0.13) {
+  renderer.draw(3.6, { scatter: 0, dim, background: true });
+}
+
+/** «Дыхание» заставки. */
+function idleLoop(now) {
+  if (phase !== "intro") return;
+  const breath = 0.11 + 0.05 * (0.5 + 0.5 * Math.sin(now / 3200));
+  drawIdle(breath);
+  rafId = requestAnimationFrame(idleLoop);
+}
+
+function loop(now) {
+  if (!lastFrame) lastFrame = now;
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  elapsed += dt;
+
+  const { scatter, dim } = frameState();
+  renderer.draw(elapsed, { scatter, dim, background: true });
+
+  if (phase === "bloom") {
+    if (elapsed >= TIMELINE.captionAt) caption.classList.add("is-visible");
+    if (elapsed >= TIMELINE.scatterStart) phase = "scatter";
+  } else if (phase === "scatter") {
+    if (elapsed >= TIMELINE.scatterEnd) {
+      phase = "card";
+      showCard();
+    }
+  }
+
+  rafId = requestAnimationFrame(loop);
+}
+
+function applyGift(gift) {
+  if (!gift) return;
+  if (gift.to) to = String(gift.to).slice(0, 24);
+  if (gift.from) from = String(gift.from).slice(0, 24);
+  if (gift.wish) wish = String(gift.wish).slice(0, 160);
+}
+
+async function loadGiftFromBot() {
+  if (!giftId) return;
+  try {
+    const res = await fetch(`/api/gift/${encodeURIComponent(giftId)}`, { cache: "no-store" });
+    if (!res.ok) return;
+    applyGift(await res.json());
+  } catch {
+    // открыли файл напрямую или сервер без /api — просто остаёмся с тем, что есть
+  }
+}
+
+function showCard() {
+  cardTitle.textContent = CARD.title;
+  cardWish.textContent = wish || CARD.wish;
+  cardEyebrow.textContent = "для тебя";
+
+  // Имя вставляется как есть, без падежей: «Аня, это тебе» / «— Артём».
+  const lines = [];
+  if (to) lines.push(`${to}, это тебе`);
+  if (from) lines.push(`— ${from}`);
+  cardSign.textContent = lines.join("\n");
+  cardSign.style.whiteSpace = lines.length > 1 ? "pre-line" : "normal";
+
+  card.hidden = false;
+  // дать браузеру применить hidden → false, иначе transition не сыграет
+  requestAnimationFrame(() => card.classList.add("is-visible"));
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  phase = "bloom";
+  elapsed = 0;
+  lastFrame = 0;
+
+  caption.textContent = wish || CARD.wish;
+  caption.classList.remove("is-visible");
+
+  intro.classList.add("is-leaving");
+  clearTimeout(introTimer);
+  introTimer = setTimeout(() => {
+    intro.hidden = true;
+  }, 900);
+
+  if (reduceMotion) {
+    // без анимации: распустившийся цветок и карточка сразу
+    elapsed = TIMELINE.scatterEnd;
+    phase = "card";
+    const { scatter, dim } = frameState();
+    renderer.draw(elapsed, { scatter, dim, background: true });
+    caption.classList.add("is-visible");
+    showCard();
+    return;
+  }
+
+  rafId = requestAnimationFrame(loop);
+}
+
+function restart() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = 0;
+  started = false;
+  phase = "intro";
+  elapsed = 0;
+  lastFrame = 0;
+
+  card.classList.remove("is-visible");
+  card.hidden = true;
+  caption.classList.remove("is-visible");
+
+  clearTimeout(introTimer);
+  intro.hidden = false;
+  void intro.offsetWidth; // принудительный reflow для повторного transition
+  intro.classList.remove("is-leaving");
+
+  resize();
+  drawIdle();
+  if (!reduceMotion) rafId = requestAnimationFrame(idleLoop);
+}
+
+// ————— Запуск —————
+async function boot() {
+  resize();
+  drawIdle();
+  if (!reduceMotion) rafId = requestAnimationFrame(idleLoop);
+  // подарок из бота подгружаем фоном: заставка не ждёт сеть
+  await loadGiftFromBot();
+}
+
+window.addEventListener("resize", () => {
+  resize();
+  if (phase === "intro") drawIdle();
+});
+
+openBtn.addEventListener("click", () => {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = 0;
+  start();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (phase !== "intro") return;
+  if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target === openBtn || event.target === againBtn) return;
+  event.preventDefault();
+  openBtn.click();
+});
+
+againBtn.addEventListener("click", restart);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  } else if (!rafId) {
+    lastFrame = 0;
+    rafId = requestAnimationFrame(phase === "intro" ? idleLoop : loop);
+  }
+});
+
+boot();
+
+</script>
+  </body>
+</html>

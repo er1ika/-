@@ -9,6 +9,7 @@
     "bot": "node bot/bot.mjs",
     "bot:check": "node bot/check.mjs",
     "video": "node bot/makeVideo.mjs",
+    "site:build": "node docs-bundle.mjs",
     "test:bot": "node bot/bot.test.mjs"
   },
   "dependencies": {
