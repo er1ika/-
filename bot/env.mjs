@@ -8,7 +8,7 @@
  *   BOT_TOKEN=123456:AA...
  *   WEBAPP_URL=https://example.ru   # необязательно
  */
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** Разобрать содержимое .env в объект. */
@@ -34,6 +34,18 @@ export function parseEnv(text) {
     if (key) out[key] = value;
   }
   return out;
+}
+
+/** Записать/обновить одну переменную в .env (создаст файл, если его нет). */
+export function saveEnvValue(key, value, file = join(process.cwd(), ".env")) {
+  let text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const line = `${key}=${value}`;
+  const re = new RegExp(`^\s*${key}\s*=.*$`, "m");
+  if (re.test(text)) text = text.replace(re, line);
+  else text = (text.replace(/\s*$/, "\n") || "") + line + "\n";
+  writeFileSync(file, text, "utf8");
+  process.env[key] = value;
+  return file;
 }
 
 /** Подхватить .env из текущей папки или из корня проекта. Не перетирает уже заданные переменные. */

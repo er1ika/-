@@ -9,6 +9,7 @@
  */
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { randomBytes } from "node:crypto";
@@ -164,8 +165,32 @@ export function drawVideoFrame(renderer, ctx, time, gift) {
 }
 
 /**
+ * Обложка для чата: распустившийся цветок. Telegram показывает её до нажатия,
+ * иначе вместо видео виден почти чёрный первый кадр.
+ * Вызывается на уже готовом renderer — дёшево (один кадр).
+ */
+export function renderCover(renderer, gift = {}) {
+  const { width: w, height: h } = renderer.canvas;
+  const ctx = renderer.ctx;
+
+  // цветок уже распущен, чуть повёрнут и смотрит на зрителя
+  renderer.draw(6.4, { scatter: 0, dim: 1, background: true });
+
+  // лёгкая виньетка, чтобы буквы не липли к краям превью
+  const grad = ctx.createRadialGradient(w / 2, h * 0.46, w * 0.25, w / 2, h * 0.46, w * 0.95);
+  grad.addColorStop(0, "rgba(4,5,10,0)");
+  grad.addColorStop(1, "rgba(4,5,10,0.7)");
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+
+  return { ctx, w, h };
+}
+
+/**
  * Собрать mp4 с подарком.
- * @param {{to?: string, wish?: string, from?: string, out?: string, onProgress?: (p: number) => void}} options
+ * @param {{to?: string, wish?: string, from?: string, out?: string, cover?: string, withCover?: boolean, onProgress?: (p: number) => void}} options
  * @returns {Promise<string>} путь к mp4
  */
 export async function renderGiftVideo(options = {}) {
@@ -182,27 +207,48 @@ export async function renderGiftVideo(options = {}) {
   const renderer = createFlowerRenderer(canvas);
   renderer.resize(V.width, V.height, 1);
 
+  // Обложка = тот же цветок, только распустившийся. Пишем отдельным jpeg,
+  // чтобы Telegram показывал её в чате вместо чёрного первого кадра.
+  let cover = options.cover || null;
+  if (options.withCover !== false) {
+    renderCover(renderer, gift);
+    cover = cover || `${out.replace(/\.mp4$/i, "")}.jpg`;
+    await mkdir(dirname(cover), { recursive: true });
+    const jpg = await canvas.encode("jpeg", 88);
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(cover, jpg);
+  }
+
   const totalFrames = Math.ceil(V.duration * V.fps);
   const ffmpeg = findFfmpeg();
 
+  // Если обложка есть и ffmpeg её понимает — приклеиваем как attached_pic
+  const inputArgs = ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
+    "-s", `${V.width}x${V.height}`, "-r", String(V.fps), "-i", "-"];
+  if (cover && existsSync(cover)) inputArgs.push("-i", cover);
+
+  const mapArgs = cover && existsSync(cover)
+    ? [
+        "-map", "0:v:0",
+        "-map", "1:v:0",
+        "-c:v:0", "libx264",
+        "-preset", "veryfast",
+        "-crf", "23",
+        "-pix_fmt:v:0", "yuv420p",
+        "-c:v:1", "mjpeg",
+        "-disposition:v:1", "attached_pic",
+      ]
+    : [
+        "-map", "0:v:0",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "23",
+        "-pix_fmt", "yuv420p",
+      ];
+
   const proc = spawn(
     ffmpeg,
-    [
-      "-y",
-      "-loglevel", "error",
-      "-f", "rawvideo",
-      "-pix_fmt", "rgba",
-      "-s", `${V.width}x${V.height}`,
-      "-r", String(V.fps),
-      "-i", "-",
-      "-an",
-      "-c:v", "libx264",
-      "-preset", "veryfast",
-      "-crf", "23",
-      "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart",
-      out,
-    ],
+    [...inputArgs, ...mapArgs, "-an", "-movflags", "+faststart", out],
     { stdio: ["pipe", "inherit", "inherit"] },
   );
 
@@ -236,5 +282,5 @@ export async function renderGiftVideo(options = {}) {
 
   proc.stdin.end();
   await done;
-  return out;
+  return { file: out, cover: cover || null };
 }
