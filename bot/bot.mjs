@@ -295,6 +295,32 @@ if (isMain) {
   const bot = createBot({ token, webAppUrl, store });
 
   console.log("Подключаюсь к Telegram…");
+
+  // Покажем, что процесс жив, даже если Telegram молчит
+  const startedAt = Date.now();
+  const pulse = setInterval(() => {
+    const sec = Math.round((Date.now() - startedAt) / 1000);
+    console.log(`  …всё ещё подключаюсь (${sec} с). Если долго — проверь интернет или токен.`);
+  }, 15000);
+
+  // Проверка токена: если он кривой, скажем сразу и внятно
+  try {
+    const me = await bot.api.getMe();
+    console.log(`Токен принят: @${me.username}`);
+  } catch (err) {
+    clearInterval(pulse);
+    console.error("");
+    console.error("Telegram не принял запрос:", err && err.message ? err.message : err);
+    console.error(
+      "Если в тексте есть «Unauthorized» или «401» — токен неверный: возьми актуальный у @BotFather.\n" +
+        "Если «fetch failed» / «ETIMEDOUT» / «ENOTFOUND» — нет связи с api.telegram.org:\n" +
+        "  • проверь интернет;\n" +
+        "  • если ты в России или за корпоративной сетью — api.telegram.org может быть заблокирован,\n" +
+        "    тогда включи VPN (или прокси: HTTPS_PROXY=http://хост:порт npm run bot).",
+    );
+    process.exit(1);
+  }
+
   bot
     .start({
       onStart: (me) => {
@@ -305,9 +331,11 @@ if (isMain) {
           console.log("Режим видео: бот сам нарисует mp4 и пришлёт файлом (хостинг не нужен)");
         }
         console.log("Напиши боту /start в Telegram. Чтобы остановить — Ctrl+C.");
+        clearInterval(pulse);
       },
     })
     .catch((err) => {
+      clearInterval(pulse);
       console.error("");
       console.error("Не смог подключиться к Telegram:", err && err.message ? err.message : err);
       console.error(
