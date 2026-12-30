@@ -137,7 +137,7 @@ async function say(bot, sent, text) {
       renderCalls++;
       assert.equal(opts.to, "Аня");
       assert.equal(opts.wish, "Тёплого вечера");
-      return "/tmp/fake-gift.mp4";
+      return { file: "/tmp/fake-gift.mp4", cover: "/tmp/fake-gift.jpg" };
     },
   });
   const sent = mockTelegram(bot);
@@ -156,6 +156,9 @@ async function say(bot, sent, text) {
 
   const video = sent.find((s) => s.method === "sendVideo").payload;
   assert.equal(video.supports_streaming, true);
+  // обложка едет вместе с видео, иначе в чате виден чёрный первый кадр
+  assert.ok(video.thumbnail, "ожидали thumbnail (обложку) у видео");
+  console.log("   обложка:", typeof video.thumbnail === "object" ? "приложена" : video.thumbnail);
   assert.match(video.caption, /Подарок для Аня/);
   assert.match(video.caption, /Тёплого вечера/);
   assert.match(video.caption, /— Артём/);

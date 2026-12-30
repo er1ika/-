@@ -26,7 +26,8 @@
 import { Bot, InlineKeyboard, InputFile } from "grammy";
 import { unlink } from "node:fs/promises";
 import { createGiftStore } from "./store.mjs";
-import { loadEnv } from "./env.mjs";
+import { loadEnv, saveEnvValue } from "./env.mjs";
+import { createInterface } from "node:readline/promises";
 
 // Токен можно положить в файл .env рядом с проектом — тогда не нужны
 // переменные в командной строке (удобно на Windows).
@@ -170,12 +171,13 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
         );
 
         let file;
+        let cover = null;
         let lastReport = 0;
         try {
           // в тестах подменяется, в бою — настоящий рендер через ffmpeg
           const render =
             renderVideo || (await import("./renderVideo.mjs")).renderGiftVideo;
-          file = await render({
+          const rendered = await render({
             to: gift.to,
             wish: gift.wish,
             from: gift.from,
@@ -190,6 +192,9 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
               }
             },
           });
+          // рендер возвращает { file, cover } — но умеет и просто строку
+          file = typeof rendered === "string" ? rendered : rendered.file;
+          cover = typeof rendered === "string" ? null : rendered.cover || null;
         } catch (err) {
           console.error("Видео не собралось:", err);
           const reason = String(err && err.message ? err.message : err).slice(0, 300);
@@ -214,10 +219,13 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
             width: 480,
             height: 854,
             duration: 17,
+            // обложка для чата: видно распустившийся цветок ещё до нажатия play
+            ...(cover ? { thumbnail: new InputFile(cover) } : {}),
           });
         } finally {
-          // чистим временный файл
+          // чистим временные файлы
           await unlink(file).catch(() => {});
+          if (cover) await unlink(cover).catch(() => {});
           // убираем «Собираю видео…»
           await ctx.api.deleteMessage(ctx.chat.id, status.message_id).catch(() => {});
         }
@@ -244,14 +252,24 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 
 if (isMain) {
-  const token = process.env.BOT_TOKEN;
-  if (!token) {
-    console.error(
-      "Нет BOT_TOKEN. Получи токен у @BotFather и запусти:\n" +
-        "  BOT_TOKEN=123:abc WEBAPP_URL=https://твой-сайт npm run bot",
+  // Токен ищем в переменных окружения и .env; если нет — просто спросим один раз,
+  // запомним в .env и больше спрашивать не будем.
+  if (!process.env.BOT_TOKEN) {
+    console.log(
+      "Токен бота не найден.\n" +
+        "Возьми его у @BotFather (команда /newbot или /token) и вставь сюда — сохраню в .env.\n",
     );
-    process.exit(1);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const typed = (await rl.question("BOT_TOKEN: ")).trim();
+    rl.close();
+    if (!typed) {
+      console.error("Токен пустой — без него никак. Попробуй ещё раз: npm run bot");
+      process.exit(1);
+    }
+    saveEnvValue("BOT_TOKEN", typed);
+    console.log("Сохранил в .env — больше спрашивать не буду.\n");
   }
+  const token = process.env.BOT_TOKEN;
 
   const webAppUrl = (process.env.WEBAPP_URL || "").replace(/\/+$/, "");
 

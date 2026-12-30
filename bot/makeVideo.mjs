@@ -26,11 +26,15 @@ console.log(
 );
 
 const t0 = Date.now();
-const file = await renderGiftVideo({
+const res = await renderGiftVideo({
   to,
   wish,
   from,
   out,
   onProgress: (p) => process.stdout.write(`\r${Math.round(p * 100)}%`),
 });
+const file = typeof res === "string" ? res : res.file;
+const cover = typeof res === "string" ? null : res.cover;
 console.log(`\nГотово: ${file} (${((Date.now() - t0) / 1000).toFixed(1)} с)`);
+if (cover) console.log(`Обложка для чата: ${cover}`);
+console.log("Кидай mp4 в Telegram как видео — обложка подхватится сама.");
