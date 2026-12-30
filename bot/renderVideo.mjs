@@ -233,7 +233,7 @@ export async function renderGiftVideo(options = {}) {
         "-map", "1:v:0",
         "-c:v:0", "libx264",
         "-preset", "veryfast",
-        "-crf", "23",
+        "-crf", "26",
         "-pix_fmt:v:0", "yuv420p",
         "-c:v:1", "mjpeg",
         "-disposition:v:1", "attached_pic",
@@ -242,7 +242,7 @@ export async function renderGiftVideo(options = {}) {
         "-map", "0:v:0",
         "-c:v", "libx264",
         "-preset", "veryfast",
-        "-crf", "23",
+        "-crf", "26",
         "-pix_fmt", "yuv420p",
       ];
 

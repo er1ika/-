@@ -62,11 +62,15 @@ function drawIdle(dim = 0.13) {
   renderer.draw(3.6, { scatter: 0, dim, background: true });
 }
 
-/** «Дыхание» заставки. */
+/** «Дыхание» заставки. Медленное (0.65 Гц), поэтому 30 fps хватает — и телефон не греется. */
+let lastIdleDraw = 0;
 function idleLoop(now) {
   if (phase !== "intro") return;
-  const breath = 0.11 + 0.05 * (0.5 + 0.5 * Math.sin(now / 3200));
-  drawIdle(breath);
+  if (now - lastIdleDraw >= 33) {
+    lastIdleDraw = now;
+    const breath = 0.11 + 0.05 * (0.5 + 0.5 * Math.sin(now / 3200));
+    drawIdle(breath);
+  }
   rafId = requestAnimationFrame(idleLoop);
 }
 
