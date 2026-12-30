@@ -169,11 +169,23 @@ npm run video -- --to "Аня" --wish "Пусть сегодняшний ден�
 
 ### Запуск
 
+Самый простой способ — положить токен в файл `.env` рядом с проектом
+(скопируй `.env.example` в `.env` и вставь строку от BotFather):
+
 ```bash
 npm install
-BOT_TOKEN=123:abc npm run bot                              # видео, без хостинга
+npm run bot
+```
+
+Так работает везде, включая Windows/cmd, где `BOT_TOKEN=... npm run bot` не пишется.
+Можно и переменными окружения:
+
+```bash
+BOT_TOKEN=123:abc npm run bot                                        # видео, без хостинга
 BOT_TOKEN=123:abc WEBAPP_URL=https://lilies.example.ru npm run bot   # ссылка на сайт
 ```
+
+`.env` в `.gitignore` — токен в репозиторий не попадёт.
 
 Не уверен, всё ли на месте? Одна команда проверит и скажет, чего не хватает:
 
