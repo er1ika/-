@@ -1,0 +1,22 @@
+{
+  "name": "lilies-gift",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Сияющие лилии — подарок из светящихся букв. Нежность в каждом символе.",
+  "scripts": {
+    "start": "node server.mjs",
+    "bot": "node bot/bot.mjs",
+    "bot:check": "node bot/check.mjs",
+    "video": "node bot/makeVideo.mjs",
+    "test:bot": "node bot/bot.test.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "grammy": "^1.48.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
