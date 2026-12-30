@@ -137,6 +137,12 @@ npm install
 BOT_TOKEN=123:abc WEBAPP_URL=https://lilies.example.ru npm run bot
 ```
 
+Не уверен, всё ли на месте? Одна команда проверит и скажет, чего не хватает:
+
+```bash
+BOT_TOKEN=123:abc WEBAPP_URL=https://lilies.example.ru npm run bot:check
+```
+
 Проверить логику без сети можно так:
 
 ```bash
