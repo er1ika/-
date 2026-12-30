@@ -8,6 +8,7 @@
  *   PORT=8080 npm start  → http://localhost:8080
  */
 import { createServer } from "node:http";
+import { networkInterfaces } from "node:os";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,4 +88,13 @@ const server = createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Сияющие лилии → http://localhost:${port}`);
+  if (host === "0.0.0.0") {
+    // Печатаем адреса в локальной сети — по ним сайт откроется с телефона,
+    // если он в том же Wi-Fi.
+    for (const [name, addrs] of Object.entries(networkInterfaces())) {
+      for (const a of addrs || []) {
+        if (a.family === "IPv4" && !a.internal) console.log(`  с телефона (${name}): http://${a.address}:${port}`);
+      }
+    }
+  }
 });
