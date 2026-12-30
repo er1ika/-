@@ -13,7 +13,7 @@ const info = (s) => console.log("  • " + s);
 const hint = (s) => console.log("    → " + s);
 
 import { loadEnv } from "./env.mjs";
-loadEnv();
+if (loadEnv().length) process.env.__ENV_FROM_FILE = "1";
 
 const token = process.env.BOT_TOKEN || "";
 const webAppUrl = (process.env.WEBAPP_URL || "").replace(/\/+$/, "");
@@ -131,4 +131,8 @@ if (failed) {
 }
 
 console.log("Всё на месте. Запускай:\n");
-console.log(`  BOT_TOKEN=${token.slice(0, 8)}… ${mode === "link" ? `WEBAPP_URL=${webAppUrl} ` : ""}npm run bot\n`);
+console.log(
+  process.env.__ENV_FROM_FILE
+    ? "  npm run bot            # токен подхватится из .env\n"
+    : `  BOT_TOKEN=…${mode === "link" ? ` WEBAPP_URL=${webAppUrl}` : ""} npm run bot\n`,
+);
