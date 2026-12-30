@@ -42,6 +42,8 @@ if not exist node_modules (
 )
 
 "%NODE_EXE%" bot\bot.mjs
+set "EXITCODE=%ERRORLEVEL%"
 echo.
+if not "%EXITCODE%"=="0" echo Бот завершился с кодом %EXITCODE%. Если это неожиданно — напиши, что выше.
 echo Бот остановился. Нажми любую клавишу, чтобы закрыть.
 pause >nul
