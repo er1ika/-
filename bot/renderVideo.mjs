@@ -210,8 +210,8 @@ export async function renderGiftVideo(options = {}) {
     proc.on("error", (err) =>
       reject(
         new Error(
-          `Не удалось запустить ffmpeg (${ffmpeg}): ${err.message}\n` +
-            "Поставь ffmpeg или задай FFMPEG_PATH.",
+          `Не удалось запустить ffmpeg (${ffmpeg}): ${err.message}. ` +
+            "Поставь ffmpeg (apt install ffmpeg / brew install ffmpeg) или задай FFMPEG_PATH.",
         ),
       ),
     );

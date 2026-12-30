@@ -187,9 +187,12 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
           });
         } catch (err) {
           console.error("Видео не собралось:", err);
+          const reason = String(err && err.message ? err.message : err).slice(0, 300);
           await ctx.reply(
-            "Не смог собрать видео — похоже, на сервере нет ffmpeg.\n" +
-              "Поставь его (apt install ffmpeg) или задай FFMPEG_PATH.",
+            "Не смог собрать видео.\n" +
+              `Причина: ${reason}\n\n` +
+              "Обычно лечится так: поставить ffmpeg (apt install ffmpeg / brew install ffmpeg) " +
+              "или задать FFMPEG_PATH. Ещё вариант — выключить видео-режим и дать боту WEBAPP_URL.",
           );
           return;
         }
@@ -203,6 +206,9 @@ export function createBot({ token, webAppUrl, store, renderVideo }) {
           await ctx.replyWithVideo(new InputFile(file), {
             caption: caption.trim().slice(0, 1024),
             supports_streaming: true,
+            width: 480,
+            height: 854,
+            duration: 17,
           });
         } finally {
           // чистим временный файл
